@@ -18,20 +18,102 @@ if (typeof document !== "undefined") {
   const form = document.querySelector("#chat-form");
   const input = document.querySelector("#message");
   const suggestions = document.querySelector("#suggestions");
+  const resetButton = document.querySelector("#reset-chat");
 
-  function currentTime() { return new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(new Date()); }
-  function addMessage(text, role) {
-    const item = document.createElement("article"); item.className = `message ${role}`;
-    const avatar = role === "bot" ? '<span class="avatar" aria-hidden="true">ر</span>' : "";
-    item.innerHTML = `${avatar}<div class="bubble">${text}<time class="time">${currentTime()}</time></div>`;
-    conversation.append(item); conversation.scrollTop = conversation.scrollHeight;
+  // Fail safely if this script is loaded on a page without the chat interface.
+  if (conversation && form && input && suggestions && resetButton) {
+    function currentTime() {
+      return new Intl.DateTimeFormat("fa-IR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date());
+    }
+
+    function addMessage(text, role) {
+      const item = document.createElement("article");
+      item.classList.add("message", role === "user" ? "user" : "bot");
+
+      if (role !== "user") {
+        const avatar = document.createElement("span");
+        avatar.className = "avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = "ر";
+        item.append(avatar);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      // Treat all message content as text, never as HTML.
+      bubble.append(document.createTextNode(String(text)));
+
+      const time = document.createElement("time");
+      time.className = "time";
+      time.textContent = currentTime();
+      bubble.append(time);
+
+      item.append(bubble);
+      conversation.append(item);
+      conversation.scrollTop = conversation.scrollHeight;
+    }
+
+    function showTyping() {
+      const node = document.createElement("div");
+      node.classList.add("message", "bot", "typing");
+      node.id = "typing";
+
+      const avatar = document.createElement("span");
+      avatar.className = "avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = "ر";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      for (let index = 0; index < 3; index += 1) {
+        bubble.append(document.createElement("span"));
+      }
+
+      node.append(avatar, bubble);
+      conversation.append(node);
+      conversation.scrollTop = conversation.scrollHeight;
+    }
+
+    function send(text) {
+      const clean = text.trim();
+      if (!clean) return;
+
+      addMessage(clean, "user");
+      input.value = "";
+      showTyping();
+
+      window.setTimeout(() => {
+        conversation.querySelector("#typing")?.remove();
+        addMessage(replyFor(clean), "bot");
+      }, 550);
+    }
+
+    function welcome() {
+      conversation.replaceChildren();
+      addMessage(
+        "سلام! خوش آمدید به ریژاو. دوست دارید درباره تاریخ، هنر، رویدادها یا بازدید بیشتر بدانید؟",
+        "bot",
+      );
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      send(input.value);
+    });
+
+    suggestions.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (button && suggestions.contains(button)) {
+        send(button.textContent ?? "");
+      }
+    });
+
+    resetButton.addEventListener("click", welcome);
+    welcome();
   }
-  function showTyping() { const node = document.createElement("div"); node.className = "message bot typing"; node.id = "typing"; node.innerHTML = '<span class="avatar">ر</span><div class="bubble"><span></span><span></span><span></span></div>'; conversation.append(node); conversation.scrollTop = conversation.scrollHeight; }
-  function send(text) { const clean = text.trim(); if (!clean) return; addMessage(clean, "user"); input.value = ""; showTyping(); window.setTimeout(() => { document.querySelector("#typing")?.remove(); addMessage(replyFor(clean), "bot"); }, 550); }
-  function welcome() { conversation.replaceChildren(); addMessage("سلام! خوش آمدید به ریژاو. دوست دارید درباره تاریخ، هنر، رویدادها یا بازدید بیشتر بدانید؟", "bot"); }
-
-  form.addEventListener("submit", (event) => { event.preventDefault(); send(input.value); });
-  suggestions.addEventListener("click", (event) => { if (event.target.matches("button")) send(event.target.textContent); });
-  document.querySelector("#reset-chat").addEventListener("click", welcome);
-  welcome();
 }
